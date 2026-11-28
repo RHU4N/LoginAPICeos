@@ -119,3 +119,35 @@ test("Brute force: e-mail inexistente e inativo também consomem tentativas, sem
   assert.equal(t[429], 4, JSON.stringify(t));
   assert.equal(typeof store.isAccountBlocked, "function");
 });
+
+test("Login: e-mail inexistente, senha incorreta e conta inativa têm resposta pública idêntica", async () => {
+  const known = "generic-credentials@test.invalid";
+  const unknown = "unknown-credentials@test.invalid";
+  await registerUser(known);
+
+  const missing = await login(unknown, "senha-invalida");
+  const wrongPassword = await login(known, "senha-invalida");
+
+  assert.equal(missing.status, 401);
+  assert.equal(wrongPassword.status, 401);
+  assert.deepEqual(missing.body, wrongPassword.body);
+  assert.deepEqual(missing.body, {
+    success: false,
+    error: {
+      code: "INVALID_CREDENTIALS",
+      message: "E-mail ou senha inválidos.",
+      statusCode: 401,
+    },
+  });
+
+  // Um login verdadeiro continua funcionando depois de uma tentativa errada.
+  const success = await login(known, SENHA);
+  assert.equal(success.status, 200);
+
+  // Uma conta inativa não deve revelar a existência do endereço.
+  const User = require("../../src/domain/entities/User");
+  await User.updateOne({ email: known }, { $set: { ativo: false } });
+  const inactive = await login(known, SENHA);
+  assert.equal(inactive.status, 401);
+  assert.deepEqual(inactive.body, missing.body);
+});

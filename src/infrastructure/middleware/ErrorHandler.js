@@ -24,6 +24,21 @@ function errorHandler(err, req, res, next) {
     console.error(`❌ ${err.name}: ${err.message}`);
   }
 
+  // Não revelar se um e-mail está cadastrado, se a senha está incorreta ou
+  // se a conta está inativa. A distinção permanece no domínio e não sai pela API.
+  // Erros de validação (400) e de bloqueio/rate limit (429) são preservados.
+  if (req.originalUrl?.split("?")[0] === "/auth/login" && err.statusCode === 401 &&
+      err.errorCode !== "USER_BLOCKED") {
+    return res.status(401).json({
+      success: false,
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "E-mail ou senha inválidos.",
+        statusCode: 401,
+      },
+    });
+  }
+
   // Se for AppError, retornar resposta padronizada
   if (err instanceof AppError) {
     return res.status(err.statusCode).json(err.toJSON());
