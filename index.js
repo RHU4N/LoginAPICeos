@@ -145,7 +145,7 @@ async function startServer() {
     app.listen(port, () => {
       console.log(`\n✅ Servidor rodando na porta ${port}`);
       console.log(`🌍 Ambiente: ${environment.NODE_ENV}`);
-      console.log(`📚 Documentação: http://localhost:${port}/api-docs\n`);
+      console.log(`📚 Documentação: http://localhost:${port}/docs\n`);
     });
   } catch (error) {
     console.error("❌ Erro ao iniciar servidor:", error.message);
