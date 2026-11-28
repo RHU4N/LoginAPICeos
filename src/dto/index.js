@@ -224,8 +224,12 @@ class CreateUserDTO {
     if (!this.nome || this.nome.length < 3) {
       throw new ValidationError("Nome deve ter pelo menos 3 caracteres");
     }
+    // O limite de 254 caracteres (máximo de um endereço válido) vem ANTES da regex:
+    // ela tem retrocesso polinomial e, sem limite, um e-mail enorme bloquearia o event loop.
     if (
       !this.email ||
+      typeof this.email !== "string" ||
+      this.email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)
     ) {
       throw new ValidationError("Email inválido");
