@@ -11,8 +11,12 @@ const {
   reserveLoginAttempt,
   releaseLoginAttempt,
   resetAttempts,
+  reserveSharedLoginAttempt,
+  releaseSharedLoginAttempt,
+  resetSharedLoginAttempts,
 } = require("../../infrastructure/middleware/BruteForceMiddleware");
 const {
+  AppError,
   ValidationError,
   AuthenticationError,
   UserBlockedError,
@@ -56,6 +60,17 @@ class LoginUseCase {
     if (!reserveLoginAttempt(email)) {
       throw new UserBlockedError();
     }
+    // Mesma reserva no contador compartilhado: o limite vale para o conjunto
+    // das instâncias do App Service, não para cada uma.
+    const minutosBloqueio = await reserveSharedLoginAttempt(email);
+    if (minutosBloqueio) {
+      // Mesmo formato do bloqueio do middleware (429 BRUTE_FORCE_LOCKED).
+      throw new AppError(
+        `Muitas tentativas. Tente novamente em ${minutosBloqueio} minuto(s).`,
+        429,
+        "BRUTE_FORCE_LOCKED",
+      );
+    }
 
     // A reserva conta como tentativa falha, exceto em erros que não são
     // credencial inválida (ex.: banco indisponível), que são devolvidos.
@@ -90,12 +105,16 @@ class LoginUseCase {
         throw failCredential(new InvalidPasswordError());
       }
     } catch (error) {
-      if (!credentialFailure) releaseLoginAttempt(email);
+      if (!credentialFailure) {
+        releaseLoginAttempt(email);
+        await releaseSharedLoginAttempt(email);
+      }
       throw error;
     }
 
     // Login bem-sucedido
     resetAttempts(email);
+    await resetSharedLoginAttempts(email);
 
     // Gerar tokens
     // Atualizar último login

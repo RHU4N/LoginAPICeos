@@ -8,9 +8,62 @@
  * limitar o uso normal. O IP vem de req.ip, que respeita o trust proxy
  * configurado em src/config/trustProxy.js (nunca o X-Forwarded-For bruto).
  *
- * Contadores em memória: valem por instância do App Service.
+ * Contadores: o limite geral fica em memória (por instância; protege contra
+ * rajadas sem custo de banco). O limite das rotas de credenciais é compartilhado
+ * entre as instâncias pelo MongoDB (SharedCounter), com volta para a memória
+ * quando o banco não está conectado.
  */
-const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator, MemoryStore } = require("express-rate-limit");
+const sharedCounter = require("./SharedCounter");
+
+/** Store do express-rate-limit compartilhado entre instâncias (MongoDB). */
+class SharedStore {
+  constructor(prefix) {
+    this.prefix = prefix;
+    this.memory = new MemoryStore();
+    this.localKeys = false;
+  }
+
+  init(options) {
+    this.windowMs = options.windowMs;
+    this.memory.init(options);
+  }
+
+  async increment(key) {
+    if (sharedCounter.isConnected()) {
+      try {
+        const { count, resetTime } = await sharedCounter.hit(`${this.prefix}:${key}`, this.windowMs);
+        return { totalHits: count, resetTime };
+      } catch {
+        // Falha do banco: segue com o contador local em vez de derrubar a rota.
+      }
+    }
+    return this.memory.increment(key);
+  }
+
+  async decrement(key) {
+    if (sharedCounter.isConnected()) {
+      try {
+        await sharedCounter.hit(`${this.prefix}:${key}`, this.windowMs, -1);
+        return;
+      } catch {
+        // idem
+      }
+    }
+    await this.memory.decrement(key);
+  }
+
+  async resetKey(key) {
+    await this.memory.resetKey(key);
+    if (sharedCounter.isConnected()) {
+      await sharedCounter.reset(`${this.prefix}:${key}`, this.windowMs).catch(() => {});
+    }
+  }
+
+  shutdown() {
+    this.memory.shutdown();
+  }
+}
 
 // O proxy do App Service pode encaminhar "ip:porta" no X-Forwarded-For. Sem
 // remover a porta, cada conexão viraria uma chave nova e o limite não valeria.
@@ -58,12 +111,13 @@ function createRateLimiters(env = process.env) {
       limit: positiveInt(env.HTTP_RATE_LIMIT_MAX, 1200),
       skip: (req) => req.path === "/health" || req.path === "/ready",
     }),
-    // Login, cadastro, renovação de sessão e troca de senha.
+    // Login, cadastro, renovação de sessão e troca de senha (compartilhado entre instâncias).
     authLimiter: rateLimit({
       ...common,
       limit: positiveInt(env.AUTH_RATE_LIMIT_MAX, 100),
+      store: new SharedStore("http-auth"),
     }),
   };
 }
 
-module.exports = { createRateLimiters, clientKey };
+module.exports = { createRateLimiters, clientKey, SharedStore };

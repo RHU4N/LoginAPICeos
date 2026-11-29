@@ -30,7 +30,7 @@ API REST do **CEOS — Calculadora Universal** (projeto integrador da Fatec Coti
   mesma resposta (`401`, código `INVALID_CREDENTIALS`, mensagem "E-mail ou senha inválidos."). O bcrypt roda nos
   três casos (com um hash fictício quando o e-mail não existe), para o tempo de resposta também não revelar a conta.
 - **Proteção contra força bruta** por e-mail: o limite de tentativas vale também para e-mails inexistentes. Ao
-  ser atingido, a API responde `429` durante a janela de bloqueio.
+  ser atingido, a API responde `429` durante a janela de bloqueio. O contador vale para todas as instâncias da API.
 - **Limite de requisições por IP** (`express-rate-limit`): 1200/min no geral e 100/min em login, cadastro,
   renovação e troca de senha, com resposta `429` (`RATE_LIMITED`). `/health` e `/ready` ficam de fora. Os valores
   são generosos porque a Web chega pelo rewrite da Vercel, e vários usuários podem compartilhar o mesmo IP.
@@ -184,8 +184,10 @@ variáveis de produção ficam nas configurações do App Service, nunca no repo
 ## Limitações conhecidas
 
 - A recuperação de senha por e-mail não existe (só a troca de senha autenticada).
-- Os contadores de força bruta e de limite por IP ficam em memória: são zerados quando o App Service reinicia e
-  não são compartilhados entre instâncias.
+- O limite geral por IP (1200/min) fica em memória e vale por instância do App Service, que hoje tem duas. Os
+  limites de credenciais (falhas de login por e-mail e 100/min por IP nas rotas de autenticação) são compartilhados
+  entre as instâncias por contadores com TTL no MongoDB (`iot-rate-limits`). Se o banco estiver indisponível, valem
+  os contadores em memória de cada instância.
 - O cadastro (`POST /users`) informa quando o e-mail já existe. Evitar isso exigiria confirmação por e-mail, que o
   projeto não tem; o limite por IP reduz o uso dessa resposta para varredura.
 - O histórico Git público contém duas URIs MongoDB antigas (2025) com credenciais. Ambas foram invalidadas em
