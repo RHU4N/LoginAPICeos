@@ -54,10 +54,10 @@ function validateEvent(event) {
   return event;
 }
 function validateV2(event) {
-  requireValid(UUID.test(event.eventId || '') && DEVICE.test(event.deviceId || ''), 'Identificadores inválidos.');
+  requireValid(typeof event.eventId === 'string' && UUID.test(event.eventId) && typeof event.deviceId === 'string' && DEVICE.test(event.deviceId), 'Identificadores inválidos.');
   requireValid(validDate(event.receivedAt) && event.userId === undefined, 'Recebimento ou proprietário inválido.');
   requireValid(Number.isInteger(event.credentialVersion) && event.credentialVersion > 0, 'Vínculo inválido.');
-  requireValid(event.requestId === undefined || UUID.test(event.requestId), 'requestId inválido.');
+  requireValid(event.requestId === undefined || (typeof event.requestId === 'string' && UUID.test(event.requestId)), 'requestId inválido.');
   requireValid(Array.isArray(event.measurements) && event.measurements.length > 0 && event.measurements.length <= 32, 'Quantidade de sensores inválida.');
   const seen = new Set();
   for (const m of event.measurements) {

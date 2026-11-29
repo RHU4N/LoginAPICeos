@@ -14,6 +14,9 @@ const ACTIVE = ["QUEUED", "WAITING_FOR_DEVICE", "MEASURING", "PROCESSING"];
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Exige string: RegExp.test converteria arrays e objetos em texto antes de validar.
+const isId = (value) => typeof value === "string" && ID.test(value);
+const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
 const fail = (message, status = 400, code = "IOT_INVALID_INPUT") => {
@@ -75,8 +78,8 @@ function deviceSpec(body) {
       !s ||
       typeof s.sensorId !== "string" ||
       typeof s.tipo !== "string" ||
-      !ID.test(s.sensorId) ||
-      !ID.test(s.tipo)
+      !isId(s.sensorId) ||
+      !isId(s.tipo)
     )
       fail("Sensor inválido.");
     return {
@@ -188,7 +191,7 @@ class IoTPlatform {
   async migrateLegacy(userId, deviceId) {
     if (process.env.CEOS_IOT_LEGACY_MIGRATION_ENABLED !== "true")
       fail("Migração legada desabilitada.", 503);
-    if (!ID.test(deviceId || "")) fail("Dispositivo inválido.");
+    if (!isId(deviceId)) fail("Dispositivo inválido.");
     let mapping;
     try {
       mapping = JSON.parse(process.env.CEOS_DEVICE_OWNERS || "{}");
@@ -237,7 +240,7 @@ class IoTPlatform {
   }
   async pair(body) {
     if (
-      !ID.test(body.deviceId || "") ||
+      !isId(body.deviceId) ||
       typeof body.provisioningToken !== "string" ||
       body.provisioningToken.length !== 43
     )
@@ -275,7 +278,7 @@ class IoTPlatform {
   }
   async authenticate(deviceId, token) {
     if (
-      !ID.test(deviceId || "") ||
+      !isId(deviceId) ||
       typeof token !== "string" ||
       token.length !== 43
     )
@@ -577,7 +580,7 @@ class IoTPlatform {
       : [];
   }
   async ack(device, requestId, body) {
-    if (!UUID.test(requestId) || typeof body.leaseToken !== "string")
+    if (!isUuid(requestId) || typeof body.leaseToken !== "string")
       fail("Comando inválido.");
     const filter = {
       requestId,
@@ -603,7 +606,7 @@ class IoTPlatform {
   async prepare(body, token) {
     const device = await this.authenticate(body.deviceId, token);
     if (
-      !UUID.test(body.eventId || "") ||
+      !isUuid(body.eventId) ||
       body.userId !== undefined ||
       !Array.isArray(body.measurements) ||
       !body.measurements.length ||
@@ -664,7 +667,7 @@ class IoTPlatform {
     });
     if (body.requestId) {
       if (
-        !UUID.test(body.requestId) ||
+        !isUuid(body.requestId) ||
         typeof body.leaseToken !== "string" ||
         measurements.length !== device.sensores.length
       )
