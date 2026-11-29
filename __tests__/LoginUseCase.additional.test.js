@@ -13,7 +13,8 @@ describe('LoginUseCase (unit - domain errors)', () => {
 
   test('throws UserNotFoundError when user not found', async () => {
     const userUseCases = { getUserByEmail: async () => null };
-    const lc = new LoginUseCase(userUseCases, {}, {});
+    // A comparação bcrypt roda mesmo sem usuário (paridade de tempo).
+    const lc = new LoginUseCase(userUseCases, { compare: async () => false }, {});
     await expect(lc.execute('a@b', 'pw')).rejects.toThrow(UserNotFoundError);
   });
 
