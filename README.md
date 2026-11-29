@@ -27,9 +27,13 @@ API REST do **CEOS — Calculadora Universal** (projeto integrador da Fatec Coti
   - na Web, os tokens vão em cookies HttpOnly com proteção CSRF por origem;
   - no Mobile, com o cabeçalho `X-CEOS-Client: mobile`, o par de tokens volta no corpo da resposta.
 - **Respostas de login que não revelam contas**: e-mail inexistente, senha incorreta e conta inativa recebem a
-  mesma resposta (`401`, código `INVALID_CREDENTIALS`, mensagem "E-mail ou senha inválidos.").
+  mesma resposta (`401`, código `INVALID_CREDENTIALS`, mensagem "E-mail ou senha inválidos."). O bcrypt roda nos
+  três casos (com um hash fictício quando o e-mail não existe), para o tempo de resposta também não revelar a conta.
 - **Proteção contra força bruta** por e-mail: o limite de tentativas vale também para e-mails inexistentes. Ao
   ser atingido, a API responde `429` durante a janela de bloqueio.
+- **Limite de requisições por IP** (`express-rate-limit`): 1200/min no geral e 100/min em login, cadastro,
+  renovação e troca de senha, com resposta `429` (`RATE_LIMITED`). `/health` e `/ready` ficam de fora. Os valores
+  são generosos porque a Web chega pelo rewrite da Vercel, e vários usuários podem compartilhar o mesmo IP.
 - **Autorização**: cada recurso é filtrado pelo dono; a listagem de usuários é restrita a administradores.
 - **Histórico, favoritos e funções personalizadas**, com validação de fórmulas e execução no servidor.
 - **Plataforma IoT**:
@@ -154,7 +158,7 @@ Workflows ativos no GitHub Actions:
 - Senhas com bcrypt; tokens assinados com segredo exigido em produção.
 - Cookies HttpOnly na Web, CORS restrito à origem publicada e CSRF por verificação de `Origin` nas requisições
   com cookie.
-- Respostas de login genéricas e limite de tentativas por e-mail.
+- Respostas de login genéricas, com tempo equivalente; limite de tentativas por e-mail e de requisições por IP.
 - Isolamento por usuário em histórico, favoritos, funções e dispositivos (testado na suíte de integração).
 - Rotas internas com chave de serviço comparada em tempo constante.
 - Credenciais de dispositivo e códigos de associação guardados apenas como hash.
@@ -180,13 +184,13 @@ variáveis de produção ficam nas configurações do App Service, nunca no repo
 ## Limitações conhecidas
 
 - A recuperação de senha por e-mail não existe (só a troca de senha autenticada).
-- O contador de força bruta fica em memória: é zerado quando o App Service reinicia e não é compartilhado entre
-  instâncias.
-- A resposta para e-mail inexistente é mais rápida que a de senha incorreta, porque o bcrypt não é executado. A
-  diferença de tempo ainda permitiria uma enumeração por temporização. Melhoria planejada.
-- O histórico Git público contém duas URIs MongoDB antigas (2025) com credenciais, apontadas pelo GitHub Secret
-  Scanning. Elas devem ser consideradas comprometidas: a rotação ou remoção desses usuários no Atlas precisa ser
-  confirmada pelo responsável pelos clusters.
+- Os contadores de força bruta e de limite por IP ficam em memória: são zerados quando o App Service reinicia e
+  não são compartilhados entre instâncias.
+- O cadastro (`POST /users`) informa quando o e-mail já existe. Evitar isso exigiria confirmação por e-mail, que o
+  projeto não tem; o limite por IP reduz o uso dessa resposta para varredura.
+- O histórico Git público contém duas URIs MongoDB antigas (2025) com credenciais. Ambas foram invalidadas em
+  29/11/2026 (senha do usuário trocada e usuário do projeto antigo excluído), e os alertas do Secret Scanning foram
+  encerrados como revogados. O histórico não foi reescrito.
 
 ## Equipe
 
