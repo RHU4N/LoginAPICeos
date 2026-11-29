@@ -3,6 +3,7 @@
  */
 
 const authConfig = require("../../config/auth");
+const sharedCounter = require("./SharedCounter");
 
 /**
  * Store em memória para rastreamento de tentativas
@@ -153,6 +154,9 @@ function bruteForceMiddleware(req, res, next) {
     });
   }
 
+  // Verificação síncrona de propósito: a reserva no LoginUseCase acontece no
+  // mesmo tick, então requisições simultâneas veem o bloqueio umas das outras.
+  // O contador compartilhado entre instâncias é aplicado no LoginUseCase.
   if (bruteForceStore.isBlocked(email)) {
     const minutosRestantes = bruteForceStore.getRemainingLockTime(email);
     return res.status(429).json({
@@ -203,8 +207,43 @@ function isAccountBlocked(email) {
   return bruteForceStore.isBlocked(email);
 }
 
+/**
+ * Contador por e-mail COMPARTILHADO entre as instâncias (MongoDB). Espelha o
+ * contador em memória: aceita até maxAttempts + 1 tentativas na janela. Sem
+ * banco conectado (ou se ele falhar), vale só o contador em memória acima.
+ */
+const sharedKey = (email) => `login-email:${normalizeEmail(email)}`;
+
+/**
+ * Reserva no contador compartilhado. Devolve 0 se a tentativa pode seguir, ou
+ * os minutos restantes de bloqueio.
+ */
+async function reserveSharedLoginAttempt(email) {
+  if (!sharedCounter.isConnected()) return 0;
+  try {
+    const { count, resetTime } = await sharedCounter.hit(sharedKey(email), authConfig.bruteForce.windowMs);
+    if (count <= authConfig.bruteForce.maxAttempts + 1) return 0;
+    return Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 60000));
+  } catch {
+    return 0;
+  }
+}
+
+async function releaseSharedLoginAttempt(email) {
+  if (!sharedCounter.isConnected()) return;
+  await sharedCounter.hit(sharedKey(email), authConfig.bruteForce.windowMs, -1).catch(() => {});
+}
+
+async function resetSharedLoginAttempts(email) {
+  if (!sharedCounter.isConnected()) return;
+  await sharedCounter.reset(sharedKey(email), authConfig.bruteForce.windowMs).catch(() => {});
+}
+
 module.exports = {
   bruteForceMiddleware,
+  reserveSharedLoginAttempt,
+  releaseSharedLoginAttempt,
+  resetSharedLoginAttempts,
   recordFailedAttempt,
   reserveLoginAttempt,
   releaseLoginAttempt,
