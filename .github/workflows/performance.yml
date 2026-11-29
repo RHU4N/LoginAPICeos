@@ -54,6 +54,8 @@ jobs:
             JWT_SECRET=ci-perf-ephemeral-secret-not-for-production-use \
             BCRYPT_ROUNDS=10 \
             ENABLE_SWAGGER=false \
+            HTTP_RATE_LIMIT_MAX=1000000 \
+            AUTH_RATE_LIMIT_MAX=1000000 \
             node index.js > ./perf-server.log 2>&1 &
             echo $! > perf-server.pid
             TARGET="http://127.0.0.1:8081"
