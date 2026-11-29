@@ -2,6 +2,7 @@
  * LoginUseCase - Lógica de autenticação (login)
  */
 
+const { randomBytes } = require("crypto");
 const {
   UserNotFoundError,
   InvalidPasswordError,
@@ -22,6 +23,24 @@ class LoginUseCase {
     this.userUseCases = userUseCases;
     this.passwordHasher = passwordHasher;
     this.tokenProvider = tokenProvider;
+  }
+
+  /**
+   * Hash bcrypt de uma senha aleatória, com o mesmo custo dos hashes reais.
+   * Gerado uma vez por instância; nunca corresponde a nenhuma senha digitada.
+   */
+  dummyHash() {
+    if (!this.dummyHashPromise) {
+      this.dummyHashPromise =
+        typeof this.passwordHasher.hash === "function"
+          ? this.passwordHasher.hash(randomBytes(24).toString("base64url"))
+          : Promise.resolve(null);
+      // Se falhar, a próxima tentativa gera de novo.
+      this.dummyHashPromise.catch(() => {
+        this.dummyHashPromise = null;
+      });
+    }
+    return this.dummyHashPromise;
   }
 
   /**
@@ -50,6 +69,12 @@ class LoginUseCase {
     try {
       // Buscar usuário
       user = await this.userUseCases.getUserByEmail(email);
+
+      // O bcrypt roda em todos os casos (inclusive e-mail inexistente ou conta
+      // inativa) para que o tempo de resposta não revele se o e-mail existe.
+      const storedHash = user ? user.senhaHash || user.senha : await this.dummyHash();
+      const senhaValida = await this.passwordHasher.compare(senha, storedHash);
+
       if (!user) {
         throw failCredential(new UserNotFoundError());
       }
@@ -61,11 +86,6 @@ class LoginUseCase {
         );
       }
 
-      // Validar senha
-      const senhaValida = await this.passwordHasher.compare(
-        senha,
-        user.senhaHash || user.senha,
-      );
       if (!senhaValida) {
         throw failCredential(new InvalidPasswordError());
       }

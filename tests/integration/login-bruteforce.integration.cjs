@@ -10,6 +10,10 @@ process.env.JWT_SECRET = randomBytes(48).toString("hex");
 process.env.CEOS_SERVICE_KEY = randomBytes(32).toString("hex");
 process.env.BCRYPT_ROUNDS = "4";
 process.env.RATE_LIMIT_MAX_ATTEMPTS = "5";
+// Este arquivo testa o bloqueio POR E-MAIL; o limite por IP (testado em
+// __tests__/HttpRateLimit.test.js) fica alto para não interferir.
+process.env.AUTH_RATE_LIMIT_MAX = "10000";
+process.env.HTTP_RATE_LIMIT_MAX = "10000";
 
 let mongo, app, authConfig, store;
 const SENHA = "Senha!" + randomBytes(6).toString("hex");
