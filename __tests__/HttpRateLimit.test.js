@@ -40,3 +40,31 @@ describe("Rate limiting HTTP por IP", () => {
     }
   });
 });
+
+describe("Chave do limite por IP", () => {
+  const { clientKey } = require("../src/infrastructure/middleware/RateLimitMiddleware");
+
+  test("remove a porta que o proxy do App Service pode incluir", () => {
+    expect(clientKey({ ip: "203.0.113.5:4444" })).toBe("203.0.113.5");
+    expect(clientKey({ ip: "203.0.113.5:5555" })).toBe(clientKey({ ip: "203.0.113.5" }));
+    expect(clientKey({ ip: "[2001:db8::1]:443" })).toBe(clientKey({ ip: "2001:db8::1" }));
+  });
+
+  test("IPv6 sem porta é agrupado por sub-rede e IPv4 distintos não colidem", () => {
+    expect(clientKey({ ip: "2001:db8:0:1::1" })).toBe(clientKey({ ip: "2001:db8:0:1::2" }));
+    expect(clientKey({ ip: "203.0.113.5" })).not.toBe(clientKey({ ip: "203.0.113.6" }));
+  });
+
+  test("conexões do mesmo IP com portas diferentes somam no mesmo contador", async () => {
+    const express = require("express");
+    const { createRateLimiters } = require("../src/infrastructure/middleware/RateLimitMiddleware");
+    const mini = express();
+    mini.set("trust proxy", 1);
+    mini.use(createRateLimiters({ HTTP_RATE_LIMIT_MAX: "2" }).globalLimiter);
+    mini.get("/", (_req, res) => res.json({ ok: true }));
+    const call = (port) => request(mini).get("/").set("X-Forwarded-For", `198.51.100.7:${port}`);
+    expect((await call(1001)).status).toBe(200);
+    expect((await call(1002)).status).toBe(200);
+    expect((await call(1003)).status).toBe(429);
+  });
+});

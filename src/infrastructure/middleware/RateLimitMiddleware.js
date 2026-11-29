@@ -10,7 +10,18 @@
  *
  * Contadores em memória: valem por instância do App Service.
  */
-const { rateLimit } = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+
+// O proxy do App Service pode encaminhar "ip:porta" no X-Forwarded-For. Sem
+// remover a porta, cada conexão viraria uma chave nova e o limite não valeria.
+function clientKey(req) {
+  let ip = String(req.ip || req.socket?.remoteAddress || "");
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
+  if (bracketed) ip = bracketed[1];
+  else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(ip)) ip = ip.slice(0, ip.lastIndexOf(":"));
+  // Agrupa IPv6 por sub-rede /56, como recomenda a biblioteca.
+  return ipKeyGenerator(ip);
+}
 
 const positiveInt = (value, fallback) => {
   const parsed = Number.parseInt(value, 10);
@@ -35,6 +46,9 @@ function createRateLimiters(env = process.env) {
     standardHeaders: "draft-7",
     legacyHeaders: false,
     handler: limitHandler,
+    keyGenerator: clientKey,
+    // A validação de req.ip é feita pela normalização acima.
+    validate: { ip: false },
   };
 
   return {
@@ -52,4 +66,4 @@ function createRateLimiters(env = process.env) {
   };
 }
 
-module.exports = { createRateLimiters };
+module.exports = { createRateLimiters, clientKey };
