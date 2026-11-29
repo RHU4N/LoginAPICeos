@@ -31,6 +31,13 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Limite de requisições por IP: geral (exceto /health e /ready) e mais
+// restrito nas rotas de credenciais. Limites em variáveis HTTP_RATE_LIMIT_*.
+const { globalLimiter, authLimiter } = require("./src/infrastructure/middleware/RateLimitMiddleware").createRateLimiters();
+app.use(globalLimiter);
+app.use(["/auth/login", "/auth/refresh", "/auth/change-password"], authLimiter);
+app.post("/users", authLimiter);
+
 // Parser pequeno para cookies; evita depender de dados de autenticação no body.
 app.use((req, _res, next) => {
   req.cookies = Object.fromEntries(
