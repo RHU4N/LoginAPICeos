@@ -10,6 +10,9 @@ const deviceSchema = new Schema(
     tipoDispositivo: String,
     fabricante: String,
     modelo: String,
+    // Informado pelo próprio equipamento na associação (ex.: MAC). Serve só para reconhecer,
+    // dentro da mesma conta, um aparelho que reiniciou; não autentica nada e não é listado.
+    hardwareId: { type: String, select: false },
     sensores: [
       {
         _id: false,

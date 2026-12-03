@@ -79,6 +79,14 @@ Regras: código de 8 caracteres sem 0/O/1/I/L, válido por 10 min, uso único; c
 identificar o equipamento. Reconexão só para dispositivos da mesma conta e com os mesmos sensores; a credencial
 anterior deixa de valer na confirmação. "Desconectar" (`/revoke`) e "Remover" (`/unlink`) preservam o histórico.
 
+**Dispositivo reconhecido após reiniciar.** O `deviceToken` fica só na RAM do firmware; depois de reiniciar, o
+equipamento mostra um novo código. Se o `hardwareId` enviado pelo próprio equipamento (o MAC, no firmware atual) for
+igual ao de um dispositivo da mesma conta, o `lookup` devolve `recognizedDeviceId` e marca `recognized: true` nesse
+item de `reconnectable` (que vem primeiro). Web e Mobile pré-selecionam a reconexão: o usuário digita o código e
+confirma, sem escolher nada. O `hardwareId` não autentica (um aparelho pode declarar qualquer valor) e só é
+comparado dentro da conta de quem digitou o código; ele é gravado com `select: false` e não volta nas respostas.
+Dispositivos antigos, sem `hardwareId`, passam a ser reconhecidos após a primeira reconexão.
+
 `GET /iot/devices` passa a informar `ultimaMedicao` e `conexao`: `CONECTADO`, `AGUARDANDO_MEDICOES`,
 `DESCONECTADO` (sem contato há mais de `CEOS_IOT_ONLINE_SECONDS`, padrão 600), `AGUARDANDO_PAREAMENTO`,
 `REVOGADO` ou `HISTORICO`. Testes: `tests/integration/iot-claims.integration.cjs`.
