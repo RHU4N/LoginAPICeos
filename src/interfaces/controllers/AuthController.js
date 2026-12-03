@@ -26,10 +26,10 @@ class AuthController {
 
   async login(req, res, next) {
     try {
-      const { email, senha } = req.body;
-      new LoginDTO(email, senha).validate();
+      const dto = new LoginDTO(req.body?.email, req.body?.senha);
+      dto.validate();
 
-      const result = await this.loginUseCase.execute(email, senha);
+      const result = await this.loginUseCase.execute(dto.email, dto.senha);
       const mobile = isMobileClient(req);
 
       if (!mobile) {

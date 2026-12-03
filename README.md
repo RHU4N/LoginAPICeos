@@ -34,6 +34,14 @@ API REST do **CEOS — Calculadora Universal** (projeto integrador da Fatec Coti
 - **Limite de requisições por IP** (`express-rate-limit`): 1200/min no geral e 100/min em login, cadastro,
   renovação e troca de senha, com resposta `429` (`RATE_LIMITED`). `/health` e `/ready` ficam de fora. Os valores
   são generosos porque a Web chega pelo rewrite da Vercel, e vários usuários podem compartilhar o mesmo IP.
+- **Regras de conta** em um único módulo (`src/application/validators/AccountRules.js`), usado no cadastro, no
+  perfil e na troca de senha. Web e Mobile repetem as mesmas regras só para dar retorno imediato:
+  - nome: 3 a 100 caracteres, com espaços extras removidos; acentos e Unicode aceitos;
+  - e-mail: espaços removidos e letras minúsculas, inclusive no login; até 254 caracteres;
+  - senha (NIST SP 800-63B): 8 a 64 caracteres e até 72 bytes (limite do bcrypt), sem exigir maiúscula, número
+    ou símbolo; frases, espaços e Unicode aceitos; senhas óbvias e senha igual ao e-mail são recusadas;
+  - telefone: opcional (o CEOS não o usa); se informado, 10 a 13 dígitos;
+  - erros de validação (`400`, `VALIDATION_ERROR`) trazem `error.field` com o campo a corrigir.
 - **Autorização**: cada recurso é filtrado pelo dono; a listagem de usuários é restrita a administradores.
 - **Histórico, favoritos e funções personalizadas**, com validação de fórmulas e execução no servidor.
 - **Plataforma IoT**:

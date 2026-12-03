@@ -57,7 +57,7 @@ class UserUseCases {
     const { nome, email, senha, telefone, assinante } = data;
 
     // Validar campos obrigatórios
-    if (!nome || !email || !senha || !telefone) {
+    if (!nome || !email || !senha) {
       throw new MissingFieldsError();
     }
 
@@ -80,9 +80,9 @@ class UserUseCases {
     // Criar usuário
     return await this.userRepository.create({
       nome,
-      email: email.toLowerCase(),
+      email: email.trim().toLowerCase(),
       senhaHash,
-      telefone,
+      ...(telefone && { telefone }),
       assinante: assinante || false,
       ativo: true,
       criadoEm: new Date(),

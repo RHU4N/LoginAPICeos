@@ -8,6 +8,7 @@ const { ValidationError } = require("../errors/AppError");
 // Importar validação e avaliação segura de formula para funções personalizadas
 const FormulaValidator = require("../../src/application/validators/FormulaValidator");
 const FormulaEvaluator = require("../../src/application/services/FormulaEvaluator");
+const AccountRules = require("../application/validators/AccountRules");
 
 const VALID_CUSTOM_FUNCTION_CATEGORIES = [
   "matematica",
@@ -138,11 +139,13 @@ class LoginDTO {
 
   validate() {
     if (!this.email || typeof this.email !== "string") {
-      throw new ValidationError("Email é obrigatório");
+      throw new ValidationError("Email é obrigatório", "email");
     }
     if (!this.senha || typeof this.senha !== "string") {
-      throw new ValidationError("Senha é obrigatória");
+      throw new ValidationError("Senha é obrigatória", "senha");
     }
+    // Espaços acidentais (comuns no teclado do celular) não devem impedir o login.
+    this.email = AccountRules.normalizeEmail(this.email);
   }
 }
 
@@ -166,24 +169,11 @@ class ChangePasswordDTO {
   }
 
   validate() {
-    if (!this.senhaAtual)
-      throw new ValidationError("Senha atual é obrigatória");
-    if (!this.novaSenha || this.novaSenha.length < 8) {
-      throw new ValidationError("Nova senha deve ter pelo menos 8 caracteres");
-    }
-    if (!/[A-Z]/.test(this.novaSenha)) {
-      throw new ValidationError("Nova senha deve conter maiúscula");
-    }
-    if (!/\d/.test(this.novaSenha)) {
-      throw new ValidationError("Nova senha deve conter número");
-    }
-    if (!/[!@#$%^&*]/.test(this.novaSenha)) {
-      throw new ValidationError(
-        "Nova senha deve conter caractere especial (!@#$%^&*)",
-      );
-    }
+    if (!this.senhaAtual || typeof this.senhaAtual !== "string")
+      throw new ValidationError("Senha atual é obrigatória", "senhaAtual");
+    AccountRules.validatePassword(this.novaSenha, {}, "novaSenha");
     if (this.novaSenha !== this.confirmaNovaSenha) {
-      throw new ValidationError("Novas senhas não conferem");
+      throw new ValidationError("As novas senhas não conferem.", "confirmaNovaSenha");
     }
   }
 }
@@ -220,40 +210,15 @@ class CreateUserDTO {
     this.telefone = data.telefone;
   }
 
+  // Valida e normaliza (nome sem espaços extras, e-mail em minúsculas, telefone opcional).
   validate() {
-    if (!this.nome || this.nome.length < 3) {
-      throw new ValidationError("Nome deve ter pelo menos 3 caracteres");
-    }
-    // O limite de 254 caracteres (máximo de um endereço válido) vem ANTES da regex:
-    // ela tem retrocesso polinomial e, sem limite, um e-mail enorme bloquearia o event loop.
-    if (
-      !this.email ||
-      typeof this.email !== "string" ||
-      this.email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)
-    ) {
-      throw new ValidationError("Email inválido");
-    }
-    if (!this.senha || this.senha.length < 8) {
-      throw new ValidationError("Senha deve ter pelo menos 8 caracteres");
-    }
-    if (!/[A-Z]/.test(this.senha)) {
-      throw new ValidationError("Senha deve conter maiúscula");
-    }
-    if (!/\d/.test(this.senha)) {
-      throw new ValidationError("Senha deve conter número");
-    }
-    if (!/[!@#$%^&*]/.test(this.senha)) {
-      throw new ValidationError(
-        "Senha deve conter caractere especial (!@#$%^&*)",
-      );
-    }
+    this.nome = AccountRules.validateName(this.nome);
+    this.email = AccountRules.validateEmail(this.email);
+    AccountRules.validatePassword(this.senha, { email: this.email });
     if (this.senha !== this.confirmaSenha) {
-      throw new ValidationError("Senhas não conferem");
+      throw new ValidationError("As senhas não conferem.", "confirmaSenha");
     }
-    if (!this.telefone || this.telefone.length < 10) {
-      throw new ValidationError("Telefone inválido");
-    }
+    this.telefone = AccountRules.validatePhone(this.telefone);
   }
 }
 
@@ -264,12 +229,10 @@ class UpdateUserDTO {
   }
 
   validate() {
-    if (this.nome && this.nome.length < 3) {
-      throw new ValidationError("Nome deve ter pelo menos 3 caracteres");
-    }
-    if (this.telefone && this.telefone.length < 10) {
-      throw new ValidationError("Telefone inválido");
-    }
+    if (this.nome === undefined) delete this.nome;
+    else this.nome = AccountRules.validateName(this.nome);
+    if (this.telefone === undefined) delete this.telefone;
+    else this.telefone = AccountRules.validatePhone(this.telefone);
   }
 }
 
