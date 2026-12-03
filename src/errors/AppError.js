@@ -28,6 +28,7 @@ class AppError extends Error {
         code: this.errorCode,
         message: this.message,
         statusCode: this.statusCode,
+        ...(this.field && { field: this.field }),
         ...(process.env.NODE_ENV !== "production" && { stack: this.stack }),
       },
     };
@@ -38,8 +39,10 @@ class AppError extends Error {
  * Erros de Validação (400)
  */
 class ValidationError extends AppError {
-  constructor(message = "Dados inválidos") {
+  // field (opcional) indica o campo do formulário com problema, para o cliente focar nele.
+  constructor(message = "Dados inválidos", field) {
     super(message, 400, "VALIDATION_ERROR");
+    if (field) this.field = field;
   }
 }
 

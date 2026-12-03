@@ -57,33 +57,13 @@ const authConfig = {
   password: {
     hashRounds: environment.BCRYPT_ROUNDS,
     minLength: 8,
-    requireUppercase: true,
-    requireNumbers: true,
-    requireSpecialChars: true,
 
-    /**
-     * Validar força da senha
-     */
-    isStrong: (password) => {
-      if (!password || password.length < authConfig.password.minLength)
-        return false;
-      if (authConfig.password.requireUppercase && !/[A-Z]/.test(password))
-        return false;
-      if (authConfig.password.requireNumbers && !/\d/.test(password))
-        return false;
-      if (
-        authConfig.password.requireSpecialChars &&
-        !/[!@#$%^&*]/.test(password)
-      )
-        return false;
-      return true;
-    },
+    // Política única em application/validators/AccountRules.js (sem regras de composição).
+    isStrong: (password) =>
+      require("../application/validators/AccountRules").passwordProblem(password) === null,
 
-    /**
-     * Mensagem de requisitos
-     */
     getRequirements: () =>
-      `Mínimo 8 caracteres, pelo menos 1 maiúscula, 1 número e 1 caractere especial (!@#$%^&*)`,
+      require("../application/validators/AccountRules").passwordRequirements(),
   },
 
   /**
