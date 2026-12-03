@@ -108,15 +108,22 @@ class IoTClaims {
     // Somente dispositivos da própria conta com os mesmos sensores podem ser reconectados.
     const reconnectable = (
       await Device.find({ ownerId: userId, status: { $ne: "UNLINKED" } })
+        .select("+hardwareId")
         .sort({ createdAt: -1 })
         .limit(100)
     ).filter((d) => d.sensores.map((s) => s.sensorId).sort().join(",") === ids);
+    // "Reconhecido": o mesmo equipamento (mesmo hardwareId) já associado a esta conta, por
+    // exemplo depois de reiniciar. O cliente pré-seleciona a reconexão, que mantém o histórico.
+    const recognized = (d) => Boolean(claim.hardwareId) && d.hardwareId === claim.hardwareId;
+    const ordered = [...reconnectable.filter(recognized), ...reconnectable.filter((d) => !recognized(d))];
     return {
       ...preview(claim),
-      reconnectable: reconnectable.map((d) => ({
+      recognizedDeviceId: ordered.find(recognized)?.deviceId || null,
+      reconnectable: ordered.map((d) => ({
         deviceId: d.deviceId,
         nome: d.nome,
         status: d.status,
+        recognized: recognized(d),
       })),
     };
   }
@@ -149,6 +156,7 @@ class IoTClaims {
         tipoDispositivo: claim.tipoDispositivo,
         fabricante: claim.fabricante,
         modelo: claim.modelo,
+        ...(claim.hardwareId && { hardwareId: claim.hardwareId }),
         sensores: claim.sensores,
         capacidades: claim.capacidades,
         status: "PROVISIONING",
@@ -174,6 +182,7 @@ class IoTClaims {
             status: "PROVISIONING",
             revokedAt: new Date(),
             ...(body.nome && { nome: text(body.nome, 80, true) }),
+            ...(claim.hardwareId && { hardwareId: claim.hardwareId }),
           },
           $unset: { credentialHash: 1, provisioningHash: 1, provisioningExpiresAt: 1 },
           $inc: { credentialVersion: 1 },

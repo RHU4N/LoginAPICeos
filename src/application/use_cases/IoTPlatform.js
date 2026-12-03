@@ -127,6 +127,7 @@ function clean(document) {
     "leaseHash",
     "activeDevice",
     "activeSlot",
+    "hardwareId",
     "__v",
     "audit",
   ])

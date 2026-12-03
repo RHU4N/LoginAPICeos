@@ -202,3 +202,52 @@ test("dispositivo associado por código envia medições pelo ingresso v2 com id
   assert.deepEqual(replay, prepared);
   await internal("prepare", { event: { ...event, measurements: [{ sensorId: "desconhecido", valor: 1 }], eventId: randomUUID() }, deviceToken: paired.deviceToken }).expect(400);
 });
+
+test("dispositivo reiniciado é reconhecido pelo hardwareId e a reconexão mantém o histórico", async () => {
+  await models.Rate.deleteMany({}); // a suíte inteira usa a mesma conta; o limite por minuto é testado à parte
+  const hardwareId = "24:0a:c4:aa:bb:01";
+  const first = await start({ ...station, hardwareId });
+  const created = (await api("post", "/iot/claims/confirm", { code: first.pairingCode, nome: "Estação da sala" }).expect(201)).body.data;
+  assert.equal("hardwareId" in created.device, false, "o identificador de hardware não volta nas respostas");
+  await poll(first).expect(200);
+  const listed = (await api("get", "/iot/devices").expect(200)).body.data.find((d) => d.deviceId === created.device.deviceId);
+  assert.equal("hardwareId" in listed, false);
+
+  // Mesmo equipamento depois de reiniciar: um novo código, reconhecido na conta do dono.
+  const again = await start({ ...station, hardwareId });
+  const look = (await api("post", "/iot/claims/lookup", { code: again.pairingCode }).expect(200)).body.data;
+  assert.equal(look.recognizedDeviceId, created.device.deviceId);
+  assert.equal(look.reconnectable[0].deviceId, created.device.deviceId, "o reconhecido vem primeiro");
+  assert.equal(look.reconnectable[0].recognized, true);
+  assert.ok(look.reconnectable.slice(1).every((d) => d.recognized === false));
+
+  // Outra conta não vê nem reconhece o aparelho.
+  const foreign = (await api("post", "/iot/claims/lookup", { code: again.pairingCode }, otherToken).expect(200)).body.data;
+  assert.equal(foreign.recognizedDeviceId, null);
+  assert.deepEqual(foreign.reconnectable, []);
+
+  // Outro equipamento com os mesmos sensores pode ser reconectado, mas não é "reconhecido".
+  const otherHardware = await start({ ...station, hardwareId: "24:0a:c4:aa:bb:02" });
+  const lookOther = (await api("post", "/iot/claims/lookup", { code: otherHardware.pairingCode }).expect(200)).body.data;
+  assert.equal(lookOther.recognizedDeviceId, null);
+  assert.ok(lookOther.reconnectable.some((d) => d.deviceId === created.device.deviceId && d.recognized === false));
+
+  const re = (await api("post", "/iot/claims/confirm", { code: again.pairingCode, deviceId: look.recognizedDeviceId }).expect(201)).body.data;
+  assert.equal(re.reconnected, true);
+  assert.equal((await poll(again).expect(200)).body.data.deviceId, created.device.deviceId);
+});
+
+test("dispositivo antigo, sem hardwareId gravado, passa a ser reconhecido depois de uma reconexão", async () => {
+  await models.Rate.deleteMany({});
+  const hardwareId = "24:0a:c4:aa:bb:03";
+  const { paired } = await claimNew("Estação antiga");
+  await models.Device.updateOne({ deviceId: paired.deviceId }, { $unset: { hardwareId: 1 } });
+  const c1 = await start({ ...station, hardwareId });
+  const look1 = (await api("post", "/iot/claims/lookup", { code: c1.pairingCode }).expect(200)).body.data;
+  assert.notEqual(look1.recognizedDeviceId, paired.deviceId);
+  await api("post", "/iot/claims/confirm", { code: c1.pairingCode, deviceId: paired.deviceId }).expect(201);
+  await poll(c1).expect(200);
+  const c2 = await start({ ...station, hardwareId });
+  const look2 = (await api("post", "/iot/claims/lookup", { code: c2.pairingCode }).expect(200)).body.data;
+  assert.equal(look2.recognizedDeviceId, paired.deviceId);
+});
