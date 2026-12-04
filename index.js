@@ -8,6 +8,7 @@ require("dotenv").config();
 
 const express = require("express");
 const bodyParser = require("body-parser");
+const { sendError } = require("./src/errors/httpErrors");
 const cors = require("cors");
 
 // Importar configurações centralizadas
@@ -55,8 +56,9 @@ app.use(csrfMiddleware);
 // ============================================================================
 
 // Body parser
-app.use(bodyParser.json({ limit: "10mb" }));
-app.use(bodyParser.urlencoded({ limit: "10mb", extended: true }));
+// Nenhuma rota recebe arquivos: 1 MB cobre histórico, funções e IoT com folga e limita abuso.
+app.use(bodyParser.json({ limit: "1mb" }));
+app.use(bodyParser.urlencoded({ limit: "1mb", extended: true }));
 
 // CORS
 app.use(cors(authConfig.cors));
@@ -121,13 +123,7 @@ if (environment.ENABLE_SWAGGER) {
 
 // 404 - Rota não encontrada
 app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    error: {
-      code: "NOT_FOUND",
-      message: "Endpoint não encontrado",
-    },
-  });
+  sendError(res, 404, "NOT_FOUND", "Endpoint não encontrado");
 });
 
 // Handler de erros global

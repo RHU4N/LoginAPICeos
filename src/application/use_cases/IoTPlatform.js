@@ -19,7 +19,8 @@ const isId = (value) => typeof value === "string" && ID.test(value);
 const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
-const fail = (message, status = 400, code = "IOT_INVALID_INPUT") => {
+// Sem código explícito: 400 vira IOT_INVALID_INPUT; os demais status usam o código padrão (404 -> NOT_FOUND).
+const fail = (message, status = 400, code = status === 400 ? "IOT_INVALID_INPUT" : undefined) => {
   throw new AppError(message, status, code);
 };
 // Prazos do READ_ONCE (segundos), centralizados e validados.

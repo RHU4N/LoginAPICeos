@@ -1,4 +1,5 @@
 const authConfig = require("../../config/auth");
+const { sendError } = require("../../errors/httpErrors");
 
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -9,10 +10,7 @@ function csrfMiddleware(req, res, next) {
   if (!unsafeMethods.has(req.method) || !hasSessionCookie) return next();
 
   if (!req.headers.origin || !authConfig.isCorsOriginAllowed(req.headers.origin)) {
-    return res.status(403).json({
-      success: false,
-      error: { code: "CSRF_ORIGIN_DENIED", message: "Origem da requisição não permitida" },
-    });
+    return sendError(res, 403, "CSRF_ORIGIN_DENIED", "Origem da requisição não permitida");
   }
 
   return next();

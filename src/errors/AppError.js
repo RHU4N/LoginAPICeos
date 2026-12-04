@@ -2,14 +2,17 @@
  * Estrutura de erros padronizada para toda a API
  */
 
+const { codeForStatus, toErrorCode } = require("./httpErrors");
+
 /**
  * AppError - Classe base para todos os erros da aplicação
  */
 class AppError extends Error {
-  constructor(message, statusCode = 500, errorCode = "INTERNAL_ERROR") {
+  constructor(message, statusCode = 500, errorCode) {
     super(message);
     this.statusCode = statusCode;
-    this.errorCode = errorCode;
+    // Sem código específico, usa o código padrão do status (404 -> NOT_FOUND).
+    this.errorCode = errorCode || codeForStatus(statusCode);
     this.timestamp = new Date();
     this.name = this.constructor.name;
 
@@ -143,7 +146,7 @@ class NotFoundError extends AppError {
     super(
       message || `${resource} não encontrado`,
       404,
-      `${resource.toUpperCase().replace(" ", "_")}_NOT_FOUND`,
+      `${toErrorCode(resource)}_NOT_FOUND`,
     );
   }
 }

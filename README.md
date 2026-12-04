@@ -101,8 +101,29 @@ docs/                banco de dados, IoT e rotação da chave de serviço
 | Notificações | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read` |
 | Ilustrações | `GET /assets/site/:name` (somente nomes de uma lista fixa) |
 
-Erros seguem o envelope `{ "success": false, "error": { "code", "message", "statusCode" } }`. Em produção, a
-resposta nunca inclui `stack`.
+Erros seguem o envelope `{ "success": false, "error": { "code", "message", "statusCode" } }`, gerado em um só
+lugar (`src/errors/httpErrors.js`). Erros de validação podem trazer `field`, o campo do formulário com problema.
+Em produção, a resposta nunca inclui `stack`.
+
+| Status | Quando |
+|---|---|
+| `200` | Leitura, atualização ou ação concluída (inclui reconectar um dispositivo existente em `/iot/claims/confirm`) |
+| `201` | Recurso criado (`POST /users`, `/historicos`, `/favorites`, `/custom-functions`, novo dispositivo em `/iot/claims/confirm`) |
+| `202` | Pedido aceito para processamento assíncrono (`POST /iot/devices/:deviceId/requests`) |
+| `204` | Exclusão sem corpo (`DELETE /favorites/:id`, `/custom-functions/:id`) |
+| `400` | Dados inválidos (`VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID`) |
+| `401` | Sem sessão, sessão expirada ou credencial inválida |
+| `403` | Sem permissão, origem não permitida (CSRF) ou HTTP sem TLS em produção |
+| `404` | Recurso ou rota inexistente (`NOT_FOUND`, `*_NOT_FOUND`) |
+| `409` | Conflito de estado (e-mail já cadastrado, favorito repetido, dispositivo desvinculado) |
+| `413` / `415` | Corpo maior que 1 MB / codificação não suportada |
+| `429` | Limite de requisições ou de tentativas de login (com `Retry-After` no bloqueio de login) |
+| `503` | Dependência indisponível, como o MongoDB: falha temporária, sem deslogar o usuário |
+| `500` | Erro inesperado; a mensagem nunca expõe detalhes internos |
+
+Ações que não são CRUD (login, logout, troca de senha, executar função, cancelar pedido, comandos do dispositivo)
+usam `POST` em um sub-recurso, como é usual em APIs REST. As rotas usadas pelo firmware (`/iot/device/*`) não
+mudam de contrato, para não exigir regravar os dispositivos.
 
 ## Pré-requisitos
 

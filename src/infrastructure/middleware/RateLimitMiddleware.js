@@ -15,6 +15,7 @@
  */
 const { rateLimit, ipKeyGenerator, MemoryStore } = require("express-rate-limit");
 const sharedCounter = require("./SharedCounter");
+const { sendError } = require("../../errors/httpErrors");
 
 /** Store do express-rate-limit compartilhado entre instâncias (MongoDB). */
 class SharedStore {
@@ -82,14 +83,7 @@ const positiveInt = (value, fallback) => {
 };
 
 function limitHandler(_req, res, _next, options) {
-  res.status(options.statusCode).json({
-    success: false,
-    error: {
-      code: "RATE_LIMITED",
-      message: "Muitas requisições. Aguarde um instante e tente novamente.",
-      statusCode: options.statusCode,
-    },
-  });
+  sendError(res, options.statusCode, "RATE_LIMITED", "Muitas requisições. Aguarde um instante e tente novamente.");
 }
 
 function createRateLimiters(env = process.env) {
