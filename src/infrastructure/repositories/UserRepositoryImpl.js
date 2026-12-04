@@ -6,6 +6,10 @@ const mongoose = require("mongoose");
 const User = require("../../domain/entities/User");
 const UserRepository = require("../../domain/repositories/UserRepository");
 const Historico = require("../../domain/entities/Historico");
+const Favorite = require("../../domain/entities/Favorite");
+const CustomFunction = require("../../domain/entities/CustomFunction");
+const IoTMeasurement = require("../../domain/entities/IoTMeasurement");
+const { Claim, Device, ReadRequest, Notification, Ingress } = require("../../domain/entities/IoTPlatform");
 
 class UserRepositoryImpl extends UserRepository {
   /**
@@ -68,8 +72,19 @@ class UserRepositoryImpl extends UserRepository {
    */
   async delete(id) {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    // Deletar usuário e seu histórico
-    await Historico.deleteMany({ userId: id });
+    // Exclusão de conta (LGPD): apaga tudo o que pertence ao usuário. Sem o registro do
+    // dispositivo, a credencial do aparelho deixa de valer e ele volta a pedir associação.
+    await Promise.all([
+      Historico.deleteMany({ userId: id }),
+      Favorite.deleteMany({ userId: id }),
+      CustomFunction.deleteMany({ userId: id }),
+      IoTMeasurement.deleteMany({ userId: id }),
+      ReadRequest.deleteMany({ userId: id }),
+      Notification.deleteMany({ userId: id }),
+      Device.deleteMany({ ownerId: id }),
+      Claim.deleteMany({ ownerId: id }),
+      Ingress.deleteMany({ ownerId: id }),
+    ]);
     return await User.findByIdAndDelete(id);
   }
 
