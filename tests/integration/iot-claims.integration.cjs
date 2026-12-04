@@ -154,7 +154,7 @@ test("reconexão mantém deviceId e histórico, invalida a credencial anterior e
   const c = await start();
   const look = (await api("post", "/iot/claims/lookup", { code: c.pairingCode }).expect(200)).body.data;
   assert.ok(look.reconnectable.some((x) => x.deviceId === paired.deviceId));
-  const re = (await api("post", "/iot/claims/confirm", { code: c.pairingCode, deviceId: paired.deviceId }).expect(201)).body.data;
+  const re = (await api("post", "/iot/claims/confirm", { code: c.pairingCode, deviceId: paired.deviceId }).expect(200)).body.data;
   assert.equal(re.reconnected, true);
   assert.equal(re.device.deviceId, paired.deviceId);
   // Credencial antiga deixa de funcionar assim que o usuário confirma a reconexão.
@@ -232,7 +232,7 @@ test("dispositivo reiniciado é reconhecido pelo hardwareId e a reconexão mant�
   assert.equal(lookOther.recognizedDeviceId, null);
   assert.ok(lookOther.reconnectable.some((d) => d.deviceId === created.device.deviceId && d.recognized === false));
 
-  const re = (await api("post", "/iot/claims/confirm", { code: again.pairingCode, deviceId: look.recognizedDeviceId }).expect(201)).body.data;
+  const re = (await api("post", "/iot/claims/confirm", { code: again.pairingCode, deviceId: look.recognizedDeviceId }).expect(200)).body.data;
   assert.equal(re.reconnected, true);
   assert.equal((await poll(again).expect(200)).body.data.deviceId, created.device.deviceId);
 });
@@ -245,7 +245,7 @@ test("dispositivo antigo, sem hardwareId gravado, passa a ser reconhecido depois
   const c1 = await start({ ...station, hardwareId });
   const look1 = (await api("post", "/iot/claims/lookup", { code: c1.pairingCode }).expect(200)).body.data;
   assert.notEqual(look1.recognizedDeviceId, paired.deviceId);
-  await api("post", "/iot/claims/confirm", { code: c1.pairingCode, deviceId: paired.deviceId }).expect(201);
+  await api("post", "/iot/claims/confirm", { code: c1.pairingCode, deviceId: paired.deviceId }).expect(200);
   await poll(c1).expect(200);
   const c2 = await start({ ...station, hardwareId });
   const look2 = (await api("post", "/iot/claims/lookup", { code: c2.pairingCode }).expect(200)).body.data;

@@ -14,7 +14,7 @@ describe("Rate limiting HTTP por IP", () => {
     const statuses = [];
     let last;
     for (let i = 0; i < 3; i += 1) {
-      last = await request(app).post("/auth/login").send({});
+      last = await request(app).post("/auth/login").set("Origin", "http://localhost:3000").send({});
       statuses.push(last.status);
     }
     expect(statuses.slice(0, 2)).not.toContain(429);
@@ -24,6 +24,8 @@ describe("Rate limiting HTTP por IP", () => {
       error: { code: "RATE_LIMITED", message: expect.any(String), statusCode: 429 },
     });
     expect(last.headers["retry-after"]).toBeDefined();
+    // O navegador só lê o 429 (e mostra "aguarde") se a resposta tiver CORS.
+    expect(last.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
   });
 
   test("o limite geral também vale para as demais rotas", async () => {

@@ -3,6 +3,7 @@
  */
 
 const { ValidationError } = require("../../errors/AppError");
+const { sendError } = require("../../errors/httpErrors");
 const UserRepositoryImpl = require("../../infrastructure/repositories/UserRepositoryImpl");
 const { HistoricoResponseDTO } = require("../../dto");
 const successResponse = require("../responses/successResponse");
@@ -116,13 +117,7 @@ class HistoricoController {
 
       const confirmed = req.query.confirmed === "true";
       if (!confirmed) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            code: "CONFIRMATION_REQUIRED",
-            message: "Use ?confirmed=true para confirmar limpeza do histórico",
-          },
-        });
+        return sendError(res, 400, "CONFIRMATION_REQUIRED", "Use ?confirmed=true para confirmar limpeza do histórico");
       }
 
       await this.userRepository.clearHistorico(userId);

@@ -1,11 +1,12 @@
 const express = require('express');
 const { createSiteAssets, TYPES } = require('../../infrastructure/storage/SiteAssets');
+const { sendError } = require('../../errors/httpErrors');
 
 function siteAssetRoutes({ read = createSiteAssets() } = {}) {
   const router = express.Router();
   router.get('/:name', async (req, res) => {
     if (!Object.hasOwn(TYPES, req.params.name)) return res.sendStatus(404);
-    if (!read) return res.status(503).json({ success: false, error: { code: 'ASSETS_UNAVAILABLE', message: 'Imagem temporariamente indisponível' } });
+    if (!read) return sendError(res, 503, 'ASSETS_UNAVAILABLE', 'Imagem temporariamente indisponível');
     try {
       const asset = await read(req.params.name);
       if (!asset) return res.sendStatus(404);
@@ -16,7 +17,7 @@ function siteAssetRoutes({ read = createSiteAssets() } = {}) {
     } catch (error) {
       if (error.statusCode === 404) return res.sendStatus(404);
       // Azure errors can contain authorization context. Never serialize them.
-      return res.status(502).json({ success: false, error: { code: 'ASSET_FETCH_FAILED', message: 'Imagem temporariamente indisponível' } });
+      return sendError(res, 502, 'ASSET_FETCH_FAILED', 'Imagem temporariamente indisponível');
     }
   });
   return router;

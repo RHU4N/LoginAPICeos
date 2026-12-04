@@ -15,12 +15,14 @@ const { AppError } = require("../../errors/AppError");
 const { IoTClaims } = require("../../application/use_cases/IoTClaims");
 const platform = new IoTPlatform();
 const claims = new IoTClaims(platform);
+// status pode ser um número ou uma função do resultado (ex.: 201 quando cria, 200 quando reaproveita).
 const run =
   (fn, status = 200) =>
   async (req, res, next) => {
     try {
       res.set("Cache-Control", "no-store");
-      res.status(status).json({ success: true, data: await fn(req) });
+      const data = await fn(req);
+      res.status(typeof status === "function" ? status(data) : status).json({ success: true, data });
     } catch (e) {
       next(e);
     }
@@ -71,7 +73,7 @@ router.post(
 router.post(
   "/claims/confirm",
   auth,
-  run((req) => claims.confirm(req.userId, req.body || {}), 201),
+  run((req) => claims.confirm(req.userId, req.body || {}), (data) => (data.reconnected ? 200 : 201)),
 );
 router.get(
   "/device/commands",

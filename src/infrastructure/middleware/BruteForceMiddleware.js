@@ -4,6 +4,7 @@
 
 const authConfig = require("../../config/auth");
 const sharedCounter = require("./SharedCounter");
+const { sendError } = require("../../errors/httpErrors");
 
 /**
  * Store em memória para rastreamento de tentativas
@@ -145,13 +146,7 @@ function bruteForceMiddleware(req, res, next) {
   const email = req.body?.email;
 
   if (!email) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        code: "MISSING_EMAIL",
-        message: "Email é obrigatório",
-      },
-    });
+    return sendError(res, 400, "VALIDATION_ERROR", "Informe seu e-mail.", { field: "email" });
   }
 
   // Verificação síncrona de propósito: a reserva no LoginUseCase acontece no
@@ -159,13 +154,8 @@ function bruteForceMiddleware(req, res, next) {
   // O contador compartilhado entre instâncias é aplicado no LoginUseCase.
   if (bruteForceStore.isBlocked(email)) {
     const minutosRestantes = bruteForceStore.getRemainingLockTime(email);
-    return res.status(429).json({
-      success: false,
-      error: {
-        code: "BRUTE_FORCE_LOCKED",
-        message: `Muitas tentativas. Tente novamente em ${minutosRestantes} minuto(s).`,
-      },
-    });
+    res.set("Retry-After", String(Math.max(1, minutosRestantes) * 60));
+    return sendError(res, 429, "BRUTE_FORCE_LOCKED", `Muitas tentativas. Tente novamente em ${minutosRestantes} minuto(s).`);
   }
 
   next();
