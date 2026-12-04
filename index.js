@@ -32,6 +32,10 @@ app.use((_req, res, next) => {
   next();
 });
 
+// CORS antes de limites, CSRF e parser: assim 429, 403 e 400 (JSON inválido) também chegam
+// legíveis ao navegador, em vez de aparecerem como falha de rede.
+app.use(cors(authConfig.cors));
+
 // Limite de requisições por IP: geral (exceto /health e /ready) e mais
 // restrito nas rotas de credenciais. Limites em variáveis HTTP_RATE_LIMIT_*.
 const { globalLimiter, authLimiter } = require("./src/infrastructure/middleware/RateLimitMiddleware").createRateLimiters();
@@ -59,9 +63,6 @@ app.use(csrfMiddleware);
 // Nenhuma rota recebe arquivos: 1 MB cobre histórico, funções e IoT com folga e limita abuso.
 app.use(bodyParser.json({ limit: "1mb" }));
 app.use(bodyParser.urlencoded({ limit: "1mb", extended: true }));
-
-// CORS
-app.use(cors(authConfig.cors));
 
 // Log de requisições (desenvolvimento)
 if (environment.isDevelopment()) {
