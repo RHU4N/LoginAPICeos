@@ -158,8 +158,11 @@ async function startServer() {
 }
 
 // Iniciar apenas se for executado diretamente (não importado)
+// Ponto de entrada (`node index.js`); nos testes, startServer é chamado diretamente.
+/* istanbul ignore next */
 if (require.main === module) {
   startServer();
 }
 
 module.exports = app;
+module.exports.startServer = startServer;
