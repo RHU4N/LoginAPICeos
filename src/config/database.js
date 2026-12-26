@@ -19,8 +19,11 @@ async function connectDatabase() {
       throw new Error("MONGO_URI não está definido nas variáveis de ambiente");
     }
 
+    // Em função serverless não há processo próprio para encerrar e o DNS da plataforma é o padrão.
+    const serverless = Boolean(process.env.VERCEL);
+
     // Para MongoDB+SRV, usar DNS customizado se necessário
-    if (mongoUri.startsWith("mongodb+srv://")) {
+    if (mongoUri.startsWith("mongodb+srv://") && (!serverless || process.env.MONGODB_DNS_SERVER)) {
       dns.setServers([process.env.MONGODB_DNS_SERVER || "1.1.1.1"]);
     }
 
@@ -36,6 +39,8 @@ async function connectDatabase() {
       socketTimeoutMS: 45_000,
       retryWrites: true,
       w: "majority",
+      // Várias instâncias podem existir ao mesmo tempo: pool pequeno e ociosidade curta.
+      ...(serverless && { maxPoolSize: 10, maxIdleTimeMS: 5000 }),
     });
 
     console.log(`✅ Conectado ao MongoDB com sucesso!`);
@@ -49,6 +54,7 @@ async function connectDatabase() {
           "❌ SEGURANÇA: Produção conectou ao banco de testes! Abortando...",
         );
         await mongoose.connection.close();
+        if (serverless) throw new Error("Produção não pode usar banco de testes");
         process.exit(1);
       }
     }
@@ -56,7 +62,7 @@ async function connectDatabase() {
     return mongoose.connection;
   } catch (error) {
     console.error(`❌ Erro ao conectar ao MongoDB:`, error.message);
-    if (environment.isProduction()) {
+    if (environment.isProduction() && !process.env.VERCEL) {
       process.exit(1);
     }
     throw error;

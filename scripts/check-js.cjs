@@ -11,5 +11,5 @@ function check(target) {
     if (result.status !== 0) { console.error(result.stderr); process.exitCode = 1; }
   }
 }
-for (const root of roots.length ? roots : ['index.js', 'src', '__tests__', 'tests/integration', 'scripts']) check(root);
+for (const root of roots.length ? roots : ['index.js', 'api', 'src', '__tests__', 'tests/integration', 'scripts']) check(root);
 if (!process.exitCode) console.log('Verificação sintática JavaScript aprovada.');

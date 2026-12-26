@@ -145,7 +145,24 @@ const claimSchema = new Schema(
   { collection: "iot-device-claims", timestamps: true },
 );
 claimSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
+// Mensagens que esgotaram as tentativas de processamento (antes: fila "poison" do Azure).
+const deadLetterSchema = new Schema(
+  {
+    key: { type: String, unique: true, required: true },
+    source: String,
+    eventId: String,
+    errorCode: String,
+    attempts: Number,
+    payload: String,
+    deviceId: String,
+    ownerId: { type: Schema.Types.ObjectId, index: true },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { collection: "iot-dead-letters" },
+);
+deadLetterSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 86400 });
 module.exports = {
+  DeadLetter: mongoose.model("IoTDeadLetter", deadLetterSchema),
   Claim: mongoose.model("IoTDeviceClaim", claimSchema),
   Device: mongoose.model("IoTDevice", deviceSchema),
   ReadRequest: mongoose.model("IoTReadRequest", requestSchema),
