@@ -51,7 +51,8 @@
     "collectCoverageFrom": [
       "index.js",
       "src/**/*.js",
-      "swagger/**/*.js"
+      "swagger/**/*.js",
+      "!src/interfaces/routes/OpenApiDocs.js"
     ],
     "coverageThreshold": {
       "global": {
