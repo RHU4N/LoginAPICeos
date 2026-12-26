@@ -191,6 +191,7 @@ class IoTClaims {
         },
         { new: true },
       );
+      await this.platform.dispatchInline({ userId, deviceId: device.deviceId });
       const requests = await ReadRequest.find({ deviceId: device.deviceId, status: { $in: ACTIVE } });
       for (const r of requests) await this.platform.terminal(r.requestId, "FAILED", "DEVICE_REVOKED");
     }

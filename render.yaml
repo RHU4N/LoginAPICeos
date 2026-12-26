@@ -13,3 +13,8 @@ services:
         value: production
       - key: PORT
         value: 8081
+      # Sem temporizador externo: o despacho IoT roda junto das consultas.
+      - key: CEOS_IOT_DISPATCH_MODE
+        value: inline
+      - key: TRUST_PROXY_HOPS
+        value: 1

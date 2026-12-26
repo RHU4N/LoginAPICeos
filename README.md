@@ -97,7 +97,7 @@ docs/                banco de dados, IoT e rotação da chave de serviço
 | IoT — usuário | `GET`/`POST /iot/devices`, `GET`/`PATCH /iot/devices/:deviceId`, `GET /iot/devices/:deviceId/dashboard`, `POST /iot/devices/:deviceId/{rotate,revoke,unlink}`, `POST`/`GET /iot/devices/:deviceId/requests`, `GET /iot/requests`, `GET /iot/measurements` |
 | IoT — associação | `POST /iot/claims/lookup`, `POST /iot/claims/confirm` (usuário); `POST /iot/device/claim`, `POST /iot/device/claim/poll` (dispositivo) |
 | IoT — dispositivo | `GET /iot/device/commands`, `POST /iot/device/commands/:requestId/ack` (credencial do dispositivo) |
-| IoT — interno | `POST /iot/internal/measurements`, `GET /iot/internal/health`, `POST /iot/internal/prepare`, `POST /iot/internal/dispatch` (somente com `CEOS_SERVICE_KEY`) |
+| IoT — interno | `POST /iot/internal/measurements`, `GET /iot/internal/health`, `POST /iot/internal/prepare`, `POST /iot/internal/dispatch`, `POST /iot/internal/dead-letters` (somente com `CEOS_SERVICE_KEY`) |
 | Notificações | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read` |
 | Ilustrações | `GET /assets/site/:name` (somente nomes de uma lista fixa) |
 
@@ -200,6 +200,20 @@ Riscos conhecidos e pendências estão na seção [Limitações conhecidas](#lim
 
 O push na branch `master` dispara o workflow de build e deploy no **Azure App Service** (`loginapi-ceos`). As
 variáveis de produção ficam nas configurações do App Service, nunca no repositório.
+
+### Vercel Functions (Hobby)
+
+O mesmo código também roda na Vercel: [`api/index.js`](api/index.js) recebe todas as rotas (rewrite do
+`vercel.json`), conecta ao MongoDB sob demanda, reaproveita a conexão e cria os índices IoT uma vez por instância.
+Azure, Docker e execução local continuam usando `index.js`.
+
+Variáveis do projeto na Vercel: as de produção acima (`PORT` não é necessária), mais `NODE_ENV=production`,
+`NODEJS_HELPERS=0`, `CEOS_IOT_DISPATCH_MODE=inline` e, para as ilustrações, `SITE_ASSETS_PROVIDER=vercel-blob` com um
+Blob store **privado** conectado. O Atlas precisa aceitar os IPs da Vercel, que não são fixos no plano Hobby.
+
+Sem o timer da Azure Function, o modo `inline` expira pedidos, recupera leases e repara notificações quando o
+dispositivo faz polling ou o usuário consulta pedidos e notificações. `POST /iot/internal/dispatch` continua
+disponível. Ilustrações: `npm run assets:upload-blob -- <pasta>` envia os 12 arquivos permitidos e confere o SHA-256.
 
 `render.yaml` é um artefato histórico do deploy antigo no Render. A produção atual é a Azure.
 

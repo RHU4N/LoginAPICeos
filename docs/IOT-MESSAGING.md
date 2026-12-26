@@ -63,6 +63,13 @@ concorrentes, persistência parcial, conflito, isolamento, health interno e chav
 legadas. Nunca utiliza o MongoDB Atlas de produção para limpeza ou falhas injetadas.
 O teste com Azure Functions host e Azurite está em `ceos-mensageria/functions`.
 
+## Falhas definitivas (dead-letters)
+
+`POST /iot/internal/dead-letters` (chave de serviço) substitui a fila `poison`. Corpo:
+`{source, eventId?, errorCode, attempts, payload}`; `payload` até 64 KB. Grava em `iot-dead-letters` por 30 dias,
+sem chaves sensíveis (como `deviceToken`), uma vez por `eventId` (ou hash do conteúdo): `201` novo, `200` repetido.
+Registros ligados a um usuário são apagados com a conta.
+
 ## Associação de dispositivos por código temporário
 
 Fluxo padrão desde 28/11/2026 (o cadastro manual com `provisioningToken` continua disponível para desenvolvimento):

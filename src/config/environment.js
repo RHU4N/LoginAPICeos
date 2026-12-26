@@ -11,16 +11,20 @@ const requiredEnvVars = [
   "JWT_SECRET",
 ];
 
-// Validar variáveis obrigatórias
+// Encerra o processo; na Vercel (serverless) apenas falha a inicialização da função.
+function abort(message) {
+  console.error(message);
+  if (process.env.VERCEL) throw new Error("Configuração de ambiente inválida");
+  process.exit(1);
+}
+
+// Validar variáveis obrigatórias (a Vercel não usa porta HTTP própria)
 const missingVars = requiredEnvVars.filter(
-  (varName) => !process.env[varName] && varName !== "NODE_ENV",
+  (varName) => !process.env[varName] && varName !== "NODE_ENV" && !(varName === "PORT" && process.env.VERCEL),
 );
 
 if (missingVars.length > 0 && process.env.NODE_ENV === "production") {
-  console.error(
-    `❌ ERRO CRÍTICO: Variáveis de ambiente obrigatórias não definidas: ${missingVars.join(", ")}`,
-  );
-  process.exit(1);
+  abort(`❌ ERRO CRÍTICO: Variáveis de ambiente obrigatórias não definidas: ${missingVars.join(", ")}`);
 }
 
 const environment = {
@@ -36,10 +40,7 @@ const environment = {
       environment.isProduction() &&
       environment.MONGODB_DATABASE?.includes("test")
     ) {
-      console.error(
-        "❌ SEGURANÇA CRÍTICA: Produção não pode usar banco de testes!",
-      );
-      process.exit(1);
+      abort("❌ SEGURANÇA CRÍTICA: Produção não pode usar banco de testes!");
     }
   },
 

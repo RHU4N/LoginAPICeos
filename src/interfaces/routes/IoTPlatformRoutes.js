@@ -13,8 +13,15 @@ const {
 const Measurement = require("../../domain/entities/IoTMeasurement");
 const { AppError } = require("../../errors/AppError");
 const { IoTClaims } = require("../../application/use_cases/IoTClaims");
+const { IoTDeadLetters } = require("../../application/use_cases/IoTDeadLetters");
 const platform = new IoTPlatform();
 const claims = new IoTClaims(platform);
+const deadLetters = new IoTDeadLetters();
+// Leituras de pedidos e notificações: atualiza o estado do próprio usuário (CEOS_IOT_DISPATCH_MODE=inline).
+const refresh = async (req, _res, next) => {
+  await platform.dispatchInline({ userId: req.userId });
+  next();
+};
 // status pode ser um número ou uma função do resultado (ex.: 201 quando cria, 200 quando reaproveita).
 const run =
   (fn, status = 200) =>
@@ -96,6 +103,12 @@ router.post(
   "/internal/dispatch",
   serviceAuth,
   run(() => platform.dispatch()),
+);
+// Substitui a fila "poison" do Azure Storage.
+router.post(
+  "/internal/dead-letters",
+  serviceAuth,
+  run((req) => deadLetters.record(req.body || {}), (data) => (data.duplicate ? 200 : 201)),
 );
 router.get(
   "/devices",
@@ -189,6 +202,7 @@ async function paged(Model, filter, query) {
 router.get(
   "/requests",
   auth,
+  refresh,
   run((req) =>
     paged(
       ReadRequest,
@@ -205,6 +219,7 @@ router.get(
 router.get(
   "/devices/:deviceId/requests",
   auth,
+  refresh,
   run(async (req) => {
     await platform.owned(req.userId, req.params.deviceId);
     return paged(
@@ -217,6 +232,7 @@ router.get(
 router.get(
   "/requests/:requestId",
   auth,
+  refresh,
   run(async (req) => {
     const r = await ReadRequest.findOne({
       requestId: req.params.requestId,
@@ -229,6 +245,7 @@ router.get(
 router.post(
   "/requests/:requestId/cancel",
   auth,
+  refresh,
   run(async (req) => {
     const r = await ReadRequest.findOneAndUpdate(
       {
@@ -266,10 +283,12 @@ const notifications = require("express").Router();
 notifications.use(auth);
 notifications.get(
   "/",
+  refresh,
   run((req) => paged(Notification, { userId: req.userId }, req.query)),
 );
 notifications.get(
   "/unread-count",
+  refresh,
   run(async (req) => ({
     count: await Notification.countDocuments({
       userId: req.userId,

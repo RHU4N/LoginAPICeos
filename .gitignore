@@ -29,3 +29,9 @@ docker-compose.override.yml
 *.pfx
 .cache/
 *.tmp
+
+# Vercel CLI
+.vercel/
+
+.vercel
+.env*

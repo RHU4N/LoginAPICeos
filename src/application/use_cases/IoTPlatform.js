@@ -319,6 +319,7 @@ class IoTPlatform {
   async credentials(userId, deviceId, action) {
     const device = await this.owned(userId, deviceId);
     await this.rate(`credentials:${userId}`, 10);
+    await this.dispatchInline({ userId, deviceId });
     if (device.status === "UNLINKED") fail("Dispositivo desvinculado.", 409);
     const provisioningToken = action === "ROTATE" ? secret() : undefined;
     const update = {
@@ -410,15 +411,30 @@ class IoTPlatform {
     if (r) await this.notify(r);
     return r;
   }
-  async dispatch() {
+  // Sem timer externo (Vercel): o despacho roda sob demanda, limitado a quem está consultando.
+  // Uma falha aqui nunca derruba a requisição; a próxima consulta tenta de novo.
+  async dispatchInline({ userId, deviceId } = {}) {
+    if (process.env.CEOS_IOT_DISPATCH_MODE !== "inline" || !mongoose.isValidObjectId(userId)) return;
+    try {
+      await this.dispatch(
+        { userId: new mongoose.Types.ObjectId(String(userId)), ...(deviceId && { deviceId }) },
+        new Date(Date.now() - 30 * 86400000),
+      );
+    } catch (error) {
+      console.error(JSON.stringify({ etapa: "despacho", resultado: "falha", tipoErro: error.name }));
+    }
+  }
+  async dispatch(scope = {}, repairSince) {
     // Bounded, repeatable durable-outbox dispatch. Never waits for a physical device.
     const expired = await ReadRequest.find({
+      ...scope,
       status: { $in: ACTIVE },
       expiresAt: { $lte: new Date() },
     }).limit(100);
     for (const r of expired)
       await this.terminal(r.requestId, "EXPIRED", "DEVICE_TIMEOUT");
     const batch = await ReadRequest.find({
+      ...scope,
       status: "QUEUED",
       expiresAt: { $gt: new Date() },
     }).limit(100);
@@ -439,6 +455,7 @@ class IoTPlatform {
       );
     }
     const interrupted = await ReadRequest.find({
+      ...scope,
       status: "PROCESSING",
       leaseUntil: { $lte: new Date() },
       expiresAt: { $gt: new Date() },
@@ -455,7 +472,13 @@ class IoTPlatform {
       }
     // Repair the crash window between terminal state and notification upsert.
     const pending = await ReadRequest.aggregate([
-      { $match: { status: { $in: ["COMPLETED", "FAILED", "EXPIRED"] } } },
+      {
+        $match: {
+          ...scope,
+          status: { $in: ["COMPLETED", "FAILED", "EXPIRED"] },
+          ...(repairSince && { completedAt: { $gte: repairSince } }),
+        },
+      },
       {
         $lookup: {
           from: "user-notifications",
@@ -488,6 +511,8 @@ class IoTPlatform {
       );
     if (typeof key !== "string" || !UUID.test(key))
       fail("Idempotency-Key deve ser UUID.");
+    // Libera pedidos vencidos antes de criar (o índice único admite um ativo por dispositivo).
+    await this.dispatchInline({ userId });
     const existing = await ReadRequest.findOne({ userId, idempotencyKey: key });
     if (existing) {
       if (existing.deviceId !== deviceId)
@@ -514,6 +539,7 @@ class IoTPlatform {
           activeDevice: deviceId,
           activeSlot: slot,
         });
+        await this.dispatchInline({ userId });
         return clean(r);
       } catch (error) {
         if (error.code !== 11000) throw error;
@@ -541,6 +567,7 @@ class IoTPlatform {
     );
   }
   async commands(device) {
+    await this.dispatchInline({ userId: device.ownerId, deviceId: device.deviceId });
     const leaseToken = secret();
     const { leaseSeconds } = readOnceTimings();
     const now = new Date();

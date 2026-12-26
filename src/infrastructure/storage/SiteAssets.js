@@ -7,10 +7,35 @@ const TYPES = Object.freeze({
 });
 const MAX_BYTES = 4 * 1024 * 1024;
 
+// Vercel Blob privado. A autenticação é resolvida pelo SDK a partir do ambiente.
+const BLOB_PREFIX = 'site/';
+function vercelBlobReader(blob) {
+  return async function read(name) {
+    if (!Object.hasOwn(TYPES, name)) return null;
+    const result = await blob.get(BLOB_PREFIX + name, { access: 'private', abortSignal: AbortSignal.timeout(8000) });
+    if (!result) return null;
+    const size = result.blob?.size;
+    if (result.statusCode !== 200 || !size || size > MAX_BYTES) {
+      await result.stream?.cancel();
+      throw new Error('Invalid asset size');
+    }
+    const chunks = [];
+    let total = 0;
+    for await (const chunk of result.stream) {
+      total += chunk.length;
+      if (total > MAX_BYTES) throw new Error('Invalid asset size');
+      chunks.push(chunk);
+    }
+    return { body: Buffer.concat(chunks), type: TYPES[name], etag: result.blob.etag };
+  };
+}
+
 // No account keys or SAS values are accepted from a browser. Only this fixed
 // collection of non-sensitive site illustrations can be read through the API.
-function createSiteAssets({ account = process.env.AZURE_SITE_ASSETS_ACCOUNT,
+function createSiteAssets({ provider = process.env.SITE_ASSETS_PROVIDER || 'azure', blob, account = process.env.AZURE_SITE_ASSETS_ACCOUNT,
   container = process.env.AZURE_SITE_ASSETS_CONTAINER || 'ceos-files', client } = {}) {
+  if (provider === 'vercel-blob') return vercelBlobReader(blob || require('@vercel/blob'));
+  if (provider !== 'azure') throw new Error('Invalid site asset storage provider');
   if (!client && !account) return null;
   if (!client) {
     if (!/^[a-z0-9]{3,24}$/.test(account) || !/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(container)) {
@@ -32,4 +57,4 @@ function createSiteAssets({ account = process.env.AZURE_SITE_ASSETS_ACCOUNT,
     return { body, type: TYPES[name], etag: properties.etag };
   };
 }
-module.exports = { createSiteAssets, TYPES, MAX_BYTES };
+module.exports = { createSiteAssets, TYPES, MAX_BYTES, BLOB_PREFIX };

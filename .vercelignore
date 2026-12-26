@@ -1,0 +1,15 @@
+.env*
+**/.secrets
+.codex
+*.pem
+*.key
+*.pfx
+*.log
+coverage
+__tests__
+tests
+postman
+docs
+scripts
+Dockerfile
+docker-compose.yml
