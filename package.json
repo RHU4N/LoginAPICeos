@@ -2,13 +2,17 @@
   "name": "backend2",
   "version": "1.0.0",
   "main": "index.js",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "test": "jest --runInBand",
     "dev": "nodemon index.js",
     "start": "node index.js",
     "lint": "node scripts/check-js.cjs",
-    "test:integration": "node --test tests/integration/iot.integration.cjs tests/integration/iot-platform.integration.cjs tests/integration/iot-claims.integration.cjs tests/integration/iot-cors.integration.cjs tests/integration/iot-readonce-lease.integration.cjs tests/integration/health.integration.cjs tests/integration/favorites-custom-functions.integration.cjs tests/integration/account-deletion.integration.cjs tests/integration/login-bruteforce.integration.cjs tests/integration/rate-limit-multi-instance.integration.cjs",
+    "test:integration": "node --test tests/integration/iot.integration.cjs tests/integration/iot-platform.integration.cjs tests/integration/iot-claims.integration.cjs tests/integration/iot-cors.integration.cjs tests/integration/iot-readonce-lease.integration.cjs tests/integration/health.integration.cjs tests/integration/favorites-custom-functions.integration.cjs tests/integration/account-deletion.integration.cjs tests/integration/login-bruteforce.integration.cjs tests/integration/rate-limit-multi-instance.integration.cjs tests/integration/serverless.integration.cjs",
     "test:integration:parity": "node --test tests/integration/e2e-pi6-parity.integration.cjs",
+    "assets:upload-blob": "node scripts/upload-site-assets-blob.cjs",
     "perf:benchmark": "node scripts/perf-us68-benchmark.cjs"
   },
   "keywords": [],
@@ -18,6 +22,8 @@
   "dependencies": {
     "@azure/identity": "^4.14.1",
     "@azure/storage-blob": "^12.34.0",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
     "axios": "^1.21.1",
     "bcrypt": "^6.0.0",
     "body-parser": "^2.4.0",

@@ -9,7 +9,7 @@ const Historico = require("../../domain/entities/Historico");
 const Favorite = require("../../domain/entities/Favorite");
 const CustomFunction = require("../../domain/entities/CustomFunction");
 const IoTMeasurement = require("../../domain/entities/IoTMeasurement");
-const { Claim, Device, ReadRequest, Notification, Ingress } = require("../../domain/entities/IoTPlatform");
+const { Claim, Device, ReadRequest, Notification, Ingress, DeadLetter } = require("../../domain/entities/IoTPlatform");
 
 class UserRepositoryImpl extends UserRepository {
   /**
@@ -84,6 +84,7 @@ class UserRepositoryImpl extends UserRepository {
       Device.deleteMany({ ownerId: id }),
       Claim.deleteMany({ ownerId: id }),
       Ingress.deleteMany({ ownerId: id }),
+      DeadLetter.deleteMany({ ownerId: id }),
     ]);
     return await User.findByIdAndDelete(id);
   }
