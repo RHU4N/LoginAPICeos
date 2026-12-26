@@ -40,10 +40,10 @@ const shortText = (value, max) => typeof value === "string" && value.length > 0 
 
 // Vincula ao dono pelos dados do servidor, para a exclusão de conta alcançar o registro.
 async function ownerOf(eventId, deviceId) {
-  const receipt = eventId && (await Ingress.findOne({ eventId }).select("ownerId"));
+  const receipt = eventId && (await Ingress.findOne({ eventId: { $eq: String(eventId) } }).select("ownerId"));
   if (receipt) return receipt.ownerId;
   if (!deviceId) return undefined;
-  const device = await Device.findOne({ deviceId }).select("ownerId");
+  const device = await Device.findOne({ deviceId: { $eq: String(deviceId) } }).select("ownerId");
   if (device) return device.ownerId;
   let configured;
   try {
@@ -82,7 +82,7 @@ class IoTDeadLetters {
     let duplicate;
     try {
       const result = await DeadLetter.updateOne(
-        { key },
+        { key: { $eq: key } },
         {
           $setOnInsert: {
             source,

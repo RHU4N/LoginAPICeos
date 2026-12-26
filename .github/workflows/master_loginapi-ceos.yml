@@ -35,8 +35,8 @@ jobs:
           MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb
 
       - name: Upload artifact for deployment job
-        # Azure desativada na migração para a Vercel (2026-12): só implanta por execução manual.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+        # Só é necessário quando o deploy manual vai rodar.
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@v4
         with:
           name: node-app
