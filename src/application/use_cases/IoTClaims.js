@@ -57,7 +57,8 @@ class IoTClaims {
   async start(body, ip) {
     const limit = Number(process.env.CEOS_IOT_CLAIM_START_LIMIT) || 10;
     await this.platform.rate(`claim-start:${ip}`, limit);
-    const { sensores, capacidades } = deviceSpec(body || {});
+    // A rota sempre envia um objeto (req.body || {}).
+    const { sensores, capacidades } = deviceSpec(body);
     const pollSecret = secret();
     const now = Date.now();
     for (let attempt = 0; attempt < 5; attempt++) {

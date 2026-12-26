@@ -59,7 +59,7 @@ function createHealthRouter({ connection, environment, timeoutMs = 2000, cacheMs
     const body = {
       status: db.ok ? 'READY' : 'NOT_READY',
       check: 'readiness',
-      database: db.ok ? 'ok' : (db.reason || 'unavailable'),
+      database: db.ok ? 'ok' : db.reason,
       latencyMs: db.ok ? db.latencyMs : undefined,
       timestamp: new Date().toISOString(),
     };

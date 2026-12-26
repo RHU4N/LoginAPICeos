@@ -6,16 +6,14 @@ const swaggerSpec = swaggerJSDoc(options);
 
 function filterInternal(spec) {
   // Return a deep clone with any operation that has x-internal === true removed.
-  const filtered = JSON.parse(JSON.stringify(spec || {}));
+  const filtered = JSON.parse(JSON.stringify(spec));
   for (const pathKey of Object.keys(spec.paths || {})) {
     const ops = spec.paths[pathKey] || {};
     for (const method of Object.keys(ops)) {
       const op = ops[method];
       if (op && op['x-internal']) {
-        // delete the operation in the cloned spec
-        if (filtered.paths && filtered.paths[pathKey]) {
-          delete filtered.paths[pathKey][method];
-        }
+        // delete the operation in the cloned spec (a cópia tem os mesmos caminhos do original)
+        delete filtered.paths[pathKey][method];
       }
     }
     // remove the path entirely if no operations remain

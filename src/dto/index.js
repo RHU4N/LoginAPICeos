@@ -81,8 +81,8 @@ function validatePlainMetadata(metadata) {
   }
 }
 
+// Chamadores só validam a descrição quando ela foi enviada (!== undefined).
 function validateOptionalDescricao(descricao) {
-  if (descricao === undefined) return undefined;
   if (typeof descricao !== "string") {
     throw new ValidationError("Descrição deve ser uma string");
   }

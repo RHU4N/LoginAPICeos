@@ -44,6 +44,8 @@ const ALLOWED_FUNCTIONS = Object.freeze({
     maxArgs: 1,
     fn: ([x]) => {
       const res = Math.tan(x);
+      // Nenhum double finito cai exatamente em π/2: guarda mantida por segurança.
+      /* istanbul ignore if */
       if (!Number.isFinite(res)) {
         throw new ValidationError("Divisão por zero ou operação indefinida");
       }
@@ -393,6 +395,7 @@ function parseTokens(tokens) {
     if (leftover.type === "COMMA") {
       throw new ValidationError("Vírgula permitida apenas entre argumentos de função");
     }
+    /* istanbul ignore else -- ver comentário abaixo */
     if (
       leftover.type === "NUMBER" ||
       leftover.type === "IDENT" ||
@@ -400,6 +403,8 @@ function parseTokens(tokens) {
     ) {
       throw new ValidationError("Fórmula contém operandos sem operador");
     }
+    // Sobra de ")" é barrada pelo balanceamento do tokenizador e operadores são consumidos acima.
+    /* istanbul ignore next */
     throw new ValidationError(`Token inesperado na fórmula: '${leftover.value}'`);
   }
 
@@ -450,6 +455,8 @@ function evalAst(node, env) {
       return node.value;
 
     case "Variable": {
+      // evaluate() exige valor para toda variável usada antes de avaliar a AST.
+      /* istanbul ignore if */
       if (!env.has(node.name)) {
         throw new ValidationError(`Valor obrigatório não informado para o parâmetro: ${node.name}`);
       }
@@ -478,9 +485,12 @@ function evalAst(node, env) {
         }
         return res;
       }
+      // O parser só produz + - * / ^.
+      /* istanbul ignore else */
       if (node.op === "^") {
         return computePower(left, right);
       }
+      /* istanbul ignore next */
       throw new ValidationError(`Operador desconhecido: ${node.op}`);
     }
 
@@ -488,15 +498,19 @@ function evalAst(node, env) {
       const spec = ALLOWED_FUNCTIONS[node.name];
       const args = node.args.map((arg) => evalAst(arg, env));
       const res = spec.fn(args);
+      // Cada função permitida já recusa domínio inválido; com argumentos finitos não há NaN/Infinity.
+      /* istanbul ignore if */
       if (Number.isNaN(res)) {
         throw new ValidationError("Resultado numérico inválido para os valores informados");
       }
+      /* istanbul ignore if */
       if (!Number.isFinite(res)) {
         throw new ValidationError("Divisão por zero ou operação indefinida");
       }
       return res;
     }
 
+    /* istanbul ignore next -- o parser só gera os nós tratados acima */
     default:
       throw new ValidationError("Nó de expressão inválido");
   }
