@@ -46,7 +46,7 @@ describe('entidades', () => {
     expect(user.tentativasLogin).toBe(1);
     const query = User.findOneAndUpdate({ _id: user._id }, { nome: 'Ana' });
     for (const hook of User.schema.s.hooks._pres.get('findByIdAndUpdate') || []) {
-      await new Promise((resolve) => hook.fn.call(query, resolve));
+      hook.fn.call(query);
     }
     expect(query.getUpdate().$set || query.getUpdate()).toHaveProperty('atualizadoEm');
   });
@@ -61,7 +61,7 @@ describe('entidades', () => {
     expect(cf.toJSON()).not.toHaveProperty('__v');
     const query = CustomFunction.findOneAndUpdate({ _id: cf._id }, { nome: 'x' });
     for (const hook of CustomFunction.schema.s.hooks._pres.get('findByIdAndUpdate') || []) {
-      await new Promise((resolve) => hook.fn.call(query, resolve));
+      hook.fn.call(query);
     }
     expect(query.getUpdate().$set || query.getUpdate()).toHaveProperty('atualizadoEm');
   });

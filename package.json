@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "test": "jest --runInBand",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "dev": "nodemon index.js",
     "start": "node index.js",
     "lint": "node scripts/check-js.cjs",
@@ -32,13 +32,13 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.2",
-    "mongodb": "^6.21.0",
-    "mongoose": "^8.24.7",
+    "mongodb": "~7.9.1",
+    "mongoose": "^9.13.6",
     "nodemon": "^3.1.11"
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "mongodb-memory-server": "^11.3.0",
+    "mongodb-memory-server": "^12.1.0",
     "supertest": "^6.3.4",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^4.6.3"

@@ -44,7 +44,7 @@ async function solicitarEReceber(d) {
 }
 // Simula "segundos decorridos desde o claim" sem esperar: move leaseUntil para trás.
 const decorrer = (requestId, segundos) =>
-  models.ReadRequest.updateOne({ requestId }, [{ $set: { leaseUntil: { $subtract: ["$leaseUntil", segundos * 1000] } } }]);
+  models.ReadRequest.updateOne({ requestId }, [{ $set: { leaseUntil: { $subtract: ["$leaseUntil", segundos * 1000] } } }], { updatePipeline: true });
 const evento = (d, cmd, extra = {}) => ({ deviceId: d.deviceId, eventId: randomUUID(), requestId: cmd.requestId, leaseToken: cmd.leaseToken, measurements: medicoes(), ...extra });
 
 before(async () => {
