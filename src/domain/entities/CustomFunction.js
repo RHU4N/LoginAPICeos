@@ -98,14 +98,12 @@ CustomFunctionSchema.index({ userId: 1, categoria: 1 });
 CustomFunctionSchema.index({ publica: 1, favoritos: -1 });
 
 // Pre-save middleware
-CustomFunctionSchema.pre("save", function (next) {
+CustomFunctionSchema.pre("save", function () {
   this.atualizadoEm = new Date();
-  next();
 });
 
-CustomFunctionSchema.pre("findByIdAndUpdate", function (next) {
+CustomFunctionSchema.pre("findByIdAndUpdate", function () {
   this.set({ atualizadoEm: new Date() });
-  next();
 });
 
 const CustomFunction = mongoose.model("CustomFunction", CustomFunctionSchema);

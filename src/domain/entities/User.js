@@ -110,14 +110,12 @@ UserSchema.index({ email: 1, ativo: 1 });
 UserSchema.index({ criadoEm: -1 });
 
 // Pre-save middleware
-UserSchema.pre("save", function (next) {
+UserSchema.pre("save", function () {
   this.atualizadoEm = new Date();
-  next();
 });
 
-UserSchema.pre("findByIdAndUpdate", function (next) {
+UserSchema.pre("findByIdAndUpdate", function () {
   this.set({ atualizadoEm: new Date() });
-  next();
 });
 
 // Métodos
